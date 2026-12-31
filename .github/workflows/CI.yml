@@ -33,3 +33,7 @@ jobs:
       - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
+      - name: Test trimming
+        run: |
+          julia --startup-file=no --project=test/trim -e 'using Pkg; Pkg.instantiate()'
+          julia --startup-file=no --project=test/trim test/run_trim.jl
