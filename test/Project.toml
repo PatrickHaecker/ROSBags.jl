@@ -1,0 +1,9 @@
+[deps]
+Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
+ROSBags = "a5361e5a-615c-469c-b91c-64f255b69101"
+ROSMessages = "f312b3d1-7f76-41ec-9ce4-5a07ebda4be9"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[sources]
+ROSMessages = {url = "https://github.com/PatrickHaecker/ROSMessages.jl", rev = "serialize"}
