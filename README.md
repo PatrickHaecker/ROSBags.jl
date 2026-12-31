@@ -24,6 +24,10 @@ for m in messages(gnss; topics = (TypedTopic("/fix", NavSatFix),))
 end
 ROSMessages.fini!(fix)
 
+# Signals for analysis: receive times and values as columns, which `DataFrame` accepts.
+time, latitude, longitude = signals(m -> (; latitude = m.latitude, longitude = m.longitude), gnss, main;
+    topic = TypedTopic("/fix", NavSatFix))
+
 # Writing a derived bag.
 BagWriter("merged", gnss, main) do out
     for m in messages(gnss, main)
@@ -90,6 +94,12 @@ Every rejection throws a `ROSBags.BagError` whose message names its reason: no f
 
 Each iteration from the start runs the queries again, so iterating the same iterator twice returns the same messages. Each bag file has its own connection, so independent recordings can be read from several threads. The connection of a file is closed when the rows of the file run out. `close(it)` or the garbage collector closes the rest.
 
+## Signals for analysis
+
+`signals(f, bags...; topic = TypedTopic(name, T), offsets, start, stop)` reads one topic as columns: `time` with the receive times, and `f(message)` of each message. If `f` returns a `NamedTuple`, each of its fields becomes a column, otherwise the results form the column `value`. The result is a `NamedTuple` of vectors, so it destructures as `time, latitude, longitude = signals(…)`, and it is a Tables.jl column table, which `DataFrame` accepts without any conversion.
+
+The messages are deserialized into one reused message, whose strings and sequences point to memory that the next message overwrites. `f` therefore returns values, like numbers, fixed-size arrays or `unsafe_string` of a string. Without `f`, `signals(bags...; topic)` returns copies of the messages in `value`, which only works for message types without strings and sequences and throws an `ArgumentError` for the others. `signals` allocates per message and is meant for analysis. It is not part of the trim test.
+
 ## Several bags
 
 - **One stream.** Several bags read as one stream in timestamp order. Each bag file has a cursor, and the next message is the one with the smallest key among the cursors that have rows left. A recording split by source and a recording split into chunks are both read this way, so no file is merged beforehand.
@@ -147,9 +157,10 @@ ROSMessages.fini!(s)
 - Reading the same bags twice gives the same sequence, also from several threads reading independent recordings.
 - Writing and reading back gives the same bytes, timestamps, type hashes, message definitions and causes. The `metadata.yaml` has the format of rosbag2. `ros2 bag info` accepts derived bags of both schema versions where ROS is installed.
 - Reading allocates nothing per message, both raw and typed.
+- `signals` returns the receive times and the values of a topic as columns, with copies of messages without strings and sequences, and rejects copies of messages with them.
 - Every rejection above has a test that checks its reason.
 
-Typed reading, type hashes and the comparisons with `ros2` are skipped where ROS is not installed, so CI without ROS still tests the SQLite path. The trim test builds `test/trim.jl`, which writes, merges and reads bags, into an executable and runs it:
+Typed reading, type hashes, `signals` and the comparisons with `ros2` are skipped where ROS is not installed, so CI without ROS still tests the SQLite path. The trim test builds `test/trim.jl`, which writes, merges and reads bags, into an executable and runs it:
 
 ```sh
 julia --startup-file=no --project=test/trim -e 'using Pkg; Pkg.instantiate()'

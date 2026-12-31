@@ -11,8 +11,9 @@ end
 
 # Typed reading calls the C libraries of the ROS middleware and of the installed messages.
 const HAVE_ROS = all(l -> !isnothing(Base.Libc.Libdl.dlopen(l; throw_error = false)),
-    ("librcutils", "librmw_implementation", "libstd_msgs__rosidl_typesupport_c"))
+    ("librcutils", "librmw_implementation", "libstd_msgs__rosidl_typesupport_c", "libgeometry_msgs__rosidl_typesupport_c"))
 HAVE_ROS && @eval @importrosmsg mutable std_msgs/String as Str
+HAVE_ROS && @eval @importrosmsg mutable geometry_msgs/Vector3 as Vec3
 
 # The CDR bytes of a `std_msgs/msg/String`.
 cdr(text::String) = UInt8[0x00, 0x01, 0x00, 0x00, reinterpret(UInt8, [UInt32(ncodeunits(text) + 1)])..., codeunits(text)..., 0x00]
@@ -402,6 +403,35 @@ mktempdir() do dir
                 sql(dbfile(path), "UPDATE topics SET type_description_hash = ''")
                 @test length(collect(messages(Bag(path); topics = (TypedTopic("/chatter", Str),)))) == 3
             end
+        end
+    end
+
+    @testset "Signals" begin
+        if !HAVE_ROS
+            @test_skip "no installed ROS middleware and messages"
+        else
+            s = ROSMessages.SerializedMessage()
+            BagWriter(joinpath(dir, "vectors")) do out
+                for i in 1:3
+                    ROSMessages.serialize!(s, Vec3(; x = i, y = 2i, z = 3i))
+                    write!(out, "/v", Vec3, 100i, s)
+                end
+            end
+            ROSMessages.fini!(s)
+            vectors, topic = Bag(joinpath(dir, "vectors")), TypedTopic("/v", Vec3)
+            t, x, y = signals(m -> (; x = m.x, y = m.y), vectors; topic)
+            @test t == [100, 200, 300] && x == [1.0, 2.0, 3.0] && y == [2.0, 4.0, 6.0]
+            copies = signals(vectors; topic)
+            @test keys(copies) == (:time, :value) && [v.z for v in copies.value] == [3.0, 6.0, 9.0]
+            # The window applies to the time with the offset.
+            @test signals(m -> m.x, [vectors]; topic, offsets = (5,), start = 150) == (; time = [205, 305], value = [2.0, 3.0])
+            @test signals(m -> m.x, vectors; topic, stop = 0) == (; time = Int64[], value = Float64[])
+            @test_throws ArgumentError signals(m -> (; time = m.x), vectors; topic)
+
+            # A message with a string is only read through a function that copies what it needs.
+            chatter = (Bag(joinpath(dir, "typed")), TypedTopic("/chatter", Str))
+            @test signals(m -> unsafe_string(m.data), chatter[1]; topic = chatter[2]).value == ["first", "a longer second message", ""]
+            @test_throws ArgumentError signals(chatter[1]; topic = chatter[2])
         end
     end
 
