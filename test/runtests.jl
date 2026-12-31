@@ -2,6 +2,7 @@ using ROSBags
 using ROSBags: BagError, Message, Messages
 using ROSMessages
 using Aqua
+using FileIO
 using Test
 
 @testset "Aqua.jl" begin
@@ -358,6 +359,12 @@ mktempdir() do dir
         out = BagWriter(joinpath(dir, "w5"))
         close(out)
         @test_throws InvalidStateException write!(out, "/a", "std_msgs/msg/String", 1, UInt8[])
+    end
+
+    @testset "FileIO" begin
+        loaded = load(dbfile(a.path))
+        @test loaded == [(; topic, timestamp, id, data) for (topic, timestamp, _, id, data) in rows(messages(a))]
+        @test all(r -> r.topic == "/b", load(dbfile(a.path); topics = ["/b"]))
     end
 
     @testset "Typed reading" begin

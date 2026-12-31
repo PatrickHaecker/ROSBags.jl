@@ -9,9 +9,16 @@ projects = ["test"]
 [deps]
 ROSMessages = "f312b3d1-7f76-41ec-9ce4-5a07ebda4be9"
 
+[weakdeps]
+FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
+
+[extensions]
+ROSBagsFileIOExt = "FileIO"
+
 [sources]
 ROSMessages = {url = "https://github.com/PatrickHaecker/ROSMessages.jl", rev = "serialize"}
 
 [compat]
+FileIO = "1"
 ROSMessages = "0.2"
 julia = "1.13"
