@@ -1,0 +1,17 @@
+name = "ROSBags"
+uuid = "a5361e5a-615c-469c-b91c-64f255b69101"
+authors = ["Patrick Häcker <patrick.haecker@de.bosch.com>"]
+version = "0.1.0"
+
+[workspace]
+projects = ["test"]
+
+[deps]
+ROSMessages = "f312b3d1-7f76-41ec-9ce4-5a07ebda4be9"
+
+[sources]
+ROSMessages = {url = "https://github.com/PatrickHaecker/ROSMessages.jl", rev = "serialize"}
+
+[compat]
+ROSMessages = "0.2"
+julia = "1.13"
